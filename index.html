@@ -1,0 +1,371 @@
+import { useState } from "react";
+
+const phases = [
+  { id: "overview", label: "Deal Overview", title: "Wolters Kluwer koopt AI-bedrijf", subtitle: "Strategische overname — €100 mln — buy-and-build" },
+  { id: "process", label: "Proces", title: "Het overnameproces", subtitle: "Van strategie tot closing — wat doet de partner?" },
+  { id: "structure", label: "Structuur", title: "De dealstructuur", subtitle: "Geen cum-prefs, geen koopholding — hoe dan wél?" },
+  { id: "spa", label: "SPA & Koopprijs", title: "De overnameovereenkomst", subtitle: "Koopprijsmechanisme, garanties, earn-out" },
+  { id: "management", label: "Management", title: "Retentie van key people", subtitle: "Hoe bind je de AI-engineers na closing?" },
+  { id: "regulatory", label: "Regulatory", title: "Wet Vifo & mededinging", subtitle: "AI als sensitieve technologie — meldingsplicht?" },
+  { id: "contrast", label: "PE vs. Strategisch", title: "Het verschil met een LBO", subtitle: "Waarom hier geen cum-prefs en sweet equity" },
+];
+
+const EntityBox = ({ label, sublabel, type = "default", amount, highlight = false, width = "auto", children }) => {
+  const colors = {
+    buyer: { bg: "#0c1929", border: "#1d4ed8", text: "#f8fafc", accent: "#60a5fa" },
+    target: { bg: "#1a0f2e", border: "#7c3aed", text: "#f5f3ff", accent: "#a78bfa" },
+    management: { bg: "#14532d", border: "#166534", text: "#f0fdf4", accent: "#4ade80" },
+    advisor: { bg: "#1c1917", border: "#78716c", text: "#f5f5f4", accent: "#a8a29e" },
+    regulatory: { bg: "#7f1d1d22", border: "#991b1b", text: "#fef2f2", accent: "#f87171" },
+    neutral: { bg: "#0f172a", border: "#334155", text: "#f1f5f9", accent: "#94a3b8" },
+    good: { bg: "#14532d22", border: "#166534", text: "#f0fdf4", accent: "#4ade80" },
+    warn: { bg: "#78350f22", border: "#92400e", text: "#fffbeb", accent: "#fbbf24" },
+    default: { bg: "#1e293b", border: "#334155", text: "#f1f5f9", accent: "#94a3b8" },
+  };
+  const c = colors[type] || colors.default;
+  return (
+    <div style={{
+      background: c.bg, border: `1.5px solid ${highlight ? c.accent : c.border}`,
+      borderRadius: "8px", padding: "12px 16px", width,
+      boxShadow: highlight ? `0 0 16px ${c.accent}22` : "0 2px 6px rgba(0,0,0,0.2)",
+    }}>
+      <div style={{ fontSize: "13px", fontWeight: 700, color: c.text, fontFamily: "'Space Mono', monospace" }}>{label}</div>
+      {sublabel && <div style={{ fontSize: "11px", color: c.accent, marginTop: "3px", fontFamily: "'JetBrains Mono', monospace" }}>{sublabel}</div>}
+      {amount && <div style={{ fontSize: "11px", color: c.accent, marginTop: "6px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: `${c.accent}15`, padding: "3px 8px", borderRadius: "4px", display: "inline-block" }}>{amount}</div>}
+      {children}
+    </div>
+  );
+};
+
+const Arrow = ({ label = "", color = "#64748b" }) => (
+  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", padding: "4px 0" }}>
+    <div style={{ width: "2px", height: "20px", background: color }} />
+    {label && <span style={{ fontSize: "10px", color, fontFamily: "'JetBrains Mono', monospace", whiteSpace: "nowrap" }}>{label}</span>}
+    <div style={{ width: 0, height: 0, borderLeft: "4px solid transparent", borderRight: "4px solid transparent", borderTop: `6px solid ${color}` }} />
+  </div>
+);
+
+const Callout = ({ text, type = "info" }) => {
+  const c = { info: { bg: "#0f172a", border: "#3b82f6", text: "#93c5fd", icon: "i" }, warn: { bg: "#1c1917", border: "#f59e0b", text: "#fcd34d", icon: "!" }, key: { bg: "#14532d22", border: "#22c55e", text: "#86efac", icon: "✓" }, partner: { bg: "#1e1b4b", border: "#8b5cf6", text: "#c4b5fd", icon: "★" }, contrast: { bg: "#7f1d1d22", border: "#f87171", text: "#fca5a5", icon: "≠" } }[type] || { bg: "#0f172a", border: "#3b82f6", text: "#93c5fd", icon: "i" };
+  return (
+    <div style={{ background: c.bg, borderLeft: `3px solid ${c.border}`, padding: "10px 14px", borderRadius: "0 6px 6px 0", marginTop: "10px", display: "flex", gap: "10px", alignItems: "flex-start" }}>
+      <span style={{ color: c.border, fontWeight: 800, fontSize: "13px", fontFamily: "'Space Mono', monospace", minWidth: "16px", textAlign: "center" }}>{c.icon}</span>
+      <span style={{ fontSize: "12px", color: c.text, lineHeight: 1.5, fontFamily: "'JetBrains Mono', monospace" }}>{text}</span>
+    </div>
+  );
+};
+
+const TimelineStep = ({ number, title, detail, active }) => (
+  <div style={{ display: "flex", gap: "12px", alignItems: "flex-start", padding: "10px 0", borderLeft: `2px solid ${active ? "#60a5fa" : "#1e293b"}`, paddingLeft: "16px", marginLeft: "8px" }}>
+    <div style={{ minWidth: "24px", height: "24px", borderRadius: "50%", background: active ? "#1d4ed8" : "#1e293b", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700, color: active ? "#fff" : "#64748b", fontFamily: "'Space Mono', monospace", marginLeft: "-25px" }}>{number}</div>
+    <div>
+      <div style={{ fontSize: "12px", fontWeight: 700, color: active ? "#f1f5f9" : "#94a3b8", fontFamily: "'Space Mono', monospace" }}>{title}</div>
+      <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "'JetBrains Mono', monospace", marginTop: "3px", lineHeight: 1.5 }}>{detail}</div>
+    </div>
+  </div>
+);
+
+const Tag = ({ text, color = "#60a5fa" }) => (
+  <span style={{ fontSize: "10px", color, background: `${color}18`, padding: "3px 8px", borderRadius: "4px", fontFamily: "'JetBrains Mono', monospace", border: `1px solid ${color}33`, display: "inline-block", marginRight: "4px", marginBottom: "4px" }}>{text}</span>
+);
+
+const PhaseOverview = () => (
+  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <div style={{ display: "flex", gap: "16px" }}>
+      <EntityBox label="Wolters Kluwer N.V." sublabel="Beursgenoteerde informatieprovider" type="buyer" amount="Koper — strategisch" highlight width="50%" />
+      <EntityBox label="'NovaMind AI B.V.'" sublabel="Nederlands AI-bedrijf, 80 werknemers" type="target" amount="Target — €100 mln EV" highlight width="50%" />
+    </div>
+    <div style={{ background: "#0f172a", borderRadius: "8px", padding: "16px", border: "1px solid #1e293b" }}>
+      <div style={{ fontSize: "12px", fontWeight: 700, color: "#f1f5f9", fontFamily: "'Space Mono', monospace", marginBottom: "10px" }}>Feiten</div>
+      <div style={{ fontSize: "11px", color: "#94a3b8", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.8 }}>
+        NovaMind ontwikkelt AI-modellen voor juridische tekstanalyse.<br/>
+        Oprichter/CEO houdt 60%, CTO houdt 20%, angel investors 20%.<br/>
+        ARR: €12 mln, groeiend 40% per jaar, EBITDA: €2 mln.<br/>
+        30 AI-engineers, IP op eigen NLP-modellen.<br/>
+        WK wil NovaMind integreren in haar Legal & Regulatory divisie.<br/>
+        Koopprijs: €100 mln enterprise value (≈8x ARR).
+      </div>
+    </div>
+    <Callout type="partner" text="De partner denkt: dit is geen financiële transactie maar een strategische. WK koopt technologie, talent en marktpositie. De structurering is daarom fundamenteel anders dan een LBO — geen hefboom, geen cum-prefs, geen sweet equity. De kernvraag is: hoe behoud ik de waarde die ik koop?" />
+    <Callout type="info" text="Bij een strategische koper als WK is er één aandeelhouder na closing: WK zelf. Geen co-investeerders, geen management participatie in een koopholding. De target wordt een 100%-dochter, geïntegreerd in de groep." />
+  </div>
+);
+
+const PhaseProcess = () => (
+  <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+    <TimelineStep number="1" title="Strategiebepaling (intern WK)" detail="Board van WK besluit: AI-capaciteit is strategische prioriteit. M&A-team identificeert targets. Corporate development doet eerste screening." active />
+    <TimelineStep number="2" title="Benadering & NDA" detail="WK benadert NovaMind (of wordt benaderd via investment bank). NDA wordt getekend. Eerste informatie-uitwisseling. Partner checkt: is er een geheimhoudingsverplichting die al bindt?" active />
+    <TimelineStep number="3" title="Indicatief bod & LOI" detail="WK doet non-binding indicative offer. LOI legt vast: exclusiviteit, prijsrange, structuur (share deal), tijdlijn, kosten. Partner adviseert: houd het non-binding maar commit op exclusiviteit." active />
+    <TimelineStep number="4" title="Due diligence" detail="Juridisch, financieel, fiscaal, IP/tech DD. Bij AI-target extra focus: IP-eigendom van modellen, trainingsdata-licenties, key person dependencies, EU AI Act compliance. Partner coördineert DD-team." active />
+    <TimelineStep number="5" title="SPA-onderhandelingen" detail="Koopprijs, garanties, earn-out, management retentie. Parallel: SER-Fusiegedragsregels (melding vakbonden), OR-advies (art. 25 WOR), Wet Vifo-check, mededinging." active />
+    <TimelineStep number="6" title="Signing" detail="SPA wordt ondertekend. Conditions precedent: mededingingsgoedkeuring (ACM/EC), evt. Wet Vifo-clearance, OR-advies." active />
+    <TimelineStep number="7" title="Interim periode" detail="Tussen signing en closing: ordinary course covenants, gap controls. WK mag nog niet sturen (gun jumping). Partner monitort compliance." active />
+    <TimelineStep number="8" title="Closing" detail="CPs vervuld. Notariële levering aandelen. Koopprijs betaald. NovaMind is nu 100%-dochter van WK. Integratie begint." active />
+    <Callout type="partner" text="De partner stuurt dit hele traject. Hij bewaakt de tijdlijn, coördineert de DD-werkstromen, onderhandelt de SPA, en zorgt dat alle regulatory tracks parallel lopen. Bij een deal van €100 mln is de tijdlijn signing-to-closing typisch 2-4 maanden." />
+  </div>
+);
+
+const PhaseStructure = () => (
+  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
+    <EntityBox label="Wolters Kluwer N.V." sublabel="Beursgenoteerd — eigen aandelen op Euronext" type="buyer" amount="Koper" highlight width="320px" />
+    <Arrow label="100% aandeelhouder na closing" color="#60a5fa" />
+    <EntityBox label="NovaMind AI B.V." sublabel="Wordt volledige dochter van WK" type="target" amount="Target" highlight width="320px" />
+    
+    <div style={{ width: "100%", marginTop: "12px", background: "#0f172a", borderRadius: "8px", padding: "16px", border: "1px solid #1e293b" }}>
+      <div style={{ fontSize: "12px", fontWeight: 700, color: "#f1f5f9", fontFamily: "'Space Mono', monospace", marginBottom: "10px" }}>Hoe zit het met de aandelen?</div>
+      <div style={{ fontSize: "11px", color: "#94a3b8", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.8 }}>
+        Vóór closing: CEO houdt 60%, CTO 20%, angels 20%<br/>
+        Bij closing: WK koopt alle aandelen — 100% share deal<br/>
+        Na closing: NovaMind heeft één aandeelhouder: WK<br/><br/>
+        Geen koopholding opgericht — WK koopt rechtstreeks<br/>
+        Geen nieuwe aandelenklassen — WK betaalt cash<br/>
+        Geen cum-prefs — er is geen hefboom nodig<br/>
+        Geen sweet equity — WK is geen PE-fonds
+      </div>
+    </div>
+
+    <Callout type="key" text="WK financiert de koopprijs uit eigen middelen (cash op de balans) of via een bestaande kredietfaciliteit. Er is geen acquisitielening op een aparte koopholding nodig. Daarom is de hele LBO-structuur overbodig." />
+    <Callout type="contrast" text="Bij een LBO is de koopholding nodig voor de financieringsstructuur. Bij een strategische koper als WK niet — WK ís de koopholding. De aandelen in NovaMind komen rechtstreeks op de balans van WK (of van een bestaande groepsvennootschap)." />
+  </div>
+);
+
+const PhaseSPA = () => (
+  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <EntityBox label="Koopprijsstructuur" type="neutral" width="100%" highlight>
+      <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", background: "#1d4ed811", borderRadius: "4px", border: "1px solid #1d4ed822" }}>
+          <span style={{ fontSize: "11px", color: "#93c5fd", fontFamily: "'JetBrains Mono', monospace" }}>Vaste koopprijs bij closing</span>
+          <span style={{ fontSize: "11px", color: "#60a5fa", fontFamily: "'JetBrains Mono', monospace", fontWeight: 700 }}>€75 mln</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", background: "#7c3aed11", borderRadius: "4px", border: "1px solid #7c3aed22" }}>
+          <span style={{ fontSize: "11px", color: "#c4b5fd", fontFamily: "'JetBrains Mono', monospace" }}>Earn-out (2 jaar, ARR-targets)</span>
+          <span style={{ fontSize: "11px", color: "#a78bfa", fontFamily: "'JetBrains Mono', monospace", fontWeight: 700 }}>max €25 mln</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", background: "#16653411", borderRadius: "4px", border: "1px solid #16653422" }}>
+          <span style={{ fontSize: "11px", color: "#86efac", fontFamily: "'JetBrains Mono', monospace" }}>Totaal (bij volledige earn-out)</span>
+          <span style={{ fontSize: "11px", color: "#4ade80", fontFamily: "'JetBrains Mono', monospace", fontWeight: 700 }}>€100 mln</span>
+        </div>
+      </div>
+    </EntityBox>
+
+    <div style={{ display: "flex", gap: "10px" }}>
+      <EntityBox label="Koopprijsmechanisme" sublabel="Locked box" type="neutral" width="50%">
+        <div style={{ fontSize: "10px", color: "#94a3b8", fontFamily: "'JetBrains Mono', monospace", marginTop: "8px", lineHeight: 1.6 }}>
+          Effectieve datum: 31-12 laatste jaarrekening<br/>
+          Anti-leakage bepalingen<br/>
+          Locked box compensatie per dag<br/>
+          Geschikt omdat WK betrouwbare cijfers eist
+        </div>
+      </EntityBox>
+      <EntityBox label="Earn-out ratio" sublabel="Waarom earn-out bij AI?" type="target" width="50%">
+        <div style={{ fontSize: "10px", color: "#c4b5fd", fontFamily: "'JetBrains Mono', monospace", marginTop: "8px", lineHeight: 1.6 }}>
+          Waarderingsgap overbruggen: WK conservatief, verkoper optimistisch<br/>
+          ARR-target: als NovaMind €18 mln ARR haalt → volle earn-out<br/>
+          Bindt CEO/CTO aan resultaat post-closing
+        </div>
+      </EntityBox>
+    </div>
+
+    <EntityBox label="Garanties & vrijwaringen" type="neutral" width="100%">
+      <div style={{ marginTop: "8px", display: "flex", flexWrap: "wrap", gap: "4px" }}>
+        <Tag text="IP ownership — modellen" color="#a78bfa" />
+        <Tag text="Trainingsdata licenties" color="#a78bfa" />
+        <Tag text="Geen inbreuk third party IP" color="#a78bfa" />
+        <Tag text="EU AI Act compliance" color="#f87171" />
+        <Tag text="Key employee contracts" color="#4ade80" />
+        <Tag text="Financiële garanties" color="#60a5fa" />
+        <Tag text="Belastinggarantie" color="#fbbf24" />
+        <Tag text="Privacy/AVG compliance" color="#f87171" />
+        <Tag text="Open source licentierisico" color="#fbbf24" />
+        <Tag text="Geen verborgen SAR/incentive plans" color="#fbbf24" />
+      </div>
+    </EntityBox>
+
+    <Callout type="partner" text="De partner adviseert WK: neem een earn-out op. De waardering van €100 mln is gebaseerd op 8x ARR bij een bedrijf dat 40% groeit. Als die groei stopt, betaal je te veel. Met €75 mln vast en €25 mln earn-out spreid je het risico. De verkoper accepteert dit omdat hij gelooft in zijn groei." />
+    <Callout type="warn" text="Bij AI-targets is de IP-garantie cruciaal. Als de modellen zijn getraind op data waarvan de licentie niet klopt, of als open source-componenten GPL-besmet zijn, kan de hele technologie waardeloos blijken. Dit moet in DD naar boven komen, niet pas na closing." />
+  </div>
+);
+
+const PhaseManagement = () => (
+  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <div style={{ background: "#0f172a", borderRadius: "8px", padding: "16px", border: "1px solid #1e293b" }}>
+      <div style={{ fontSize: "12px", fontWeight: 700, color: "#f1f5f9", fontFamily: "'Space Mono', monospace", marginBottom: "8px" }}>Het kernprobleem</div>
+      <div style={{ fontSize: "11px", color: "#94a3b8", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.7 }}>
+        WK betaalt €100 mln. Minstens 60% van die waarde zit in de mensen — de AI-engineers die de modellen hebben gebouwd en onderhouden. Als die na closing vertrekken, heeft WK een lege huls gekocht. Retentie is daarom geen bijzaak maar een dealvoorwaarde.
+      </div>
+    </div>
+
+    <div style={{ display: "flex", gap: "10px" }}>
+      <EntityBox label="CEO (oprichter)" sublabel="Houdt 60% → ontvangt ~€60 mln" type="management" width="50%" highlight>
+        <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+          <Tag text="Earn-out van €25 mln" color="#4ade80" />
+          <Tag text="Service agreement 3 jaar" color="#4ade80" />
+          <Tag text="Non-compete 2 jaar" color="#fbbf24" />
+          <Tag text="Geen SAR/sweet equity nodig" color="#94a3b8" />
+        </div>
+      </EntityBox>
+      <EntityBox label="CTO + key engineers" sublabel="CTO houdt 20% → ontvangt ~€20 mln" type="management" width="50%" highlight>
+        <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+          <Tag text="Retentiebonus (vesting 3 jr)" color="#4ade80" />
+          <Tag text="WK-aandelenplan (RSUs)" color="#60a5fa" />
+          <Tag text="Non-compete" color="#fbbf24" />
+          <Tag text="IP assignment bevestiging" color="#a78bfa" />
+        </div>
+      </EntityBox>
+    </div>
+
+    <div style={{ display: "flex", gap: "10px" }}>
+      <div style={{ flex: 1, background: "#14532d22", border: "1px solid #16653444", borderRadius: "8px", padding: "14px" }}>
+        <div style={{ fontSize: "12px", fontWeight: 700, color: "#4ade80", fontFamily: "'Space Mono', monospace", marginBottom: "6px" }}>Retentie-instrumenten (strategisch)</div>
+        <div style={{ fontSize: "11px", color: "#86efac", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.7 }}>
+          → Earn-out bindt CEO/CTO financieel<br/>
+          → Retentiebonussen voor engineers<br/>
+          → RSUs in WK-aandelen (beursgenoteerd!)<br/>
+          → Aantrekkelijk carrièreperspectief in WK-groep<br/>
+          → Service agreements met opzegtermijn
+        </div>
+      </div>
+      <div style={{ flex: 1, background: "#7f1d1d22", border: "1px solid #991b1b44", borderRadius: "8px", padding: "14px" }}>
+        <div style={{ fontSize: "12px", fontWeight: 700, color: "#f87171", fontFamily: "'Space Mono', monospace", marginBottom: "6px" }}>Retentie-instrumenten (LBO/PE)</div>
+        <div style={{ fontSize: "11px", color: "#fca5a5", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.7 }}>
+          → Sweet equity in koopholding<br/>
+          → SARs/phantom shares<br/>
+          → Good/bad leaver in SHA<br/>
+          → Lucratief belang → box 2-route<br/>
+          → Eigen investering vereist (skin in the game)
+        </div>
+      </div>
+    </div>
+
+    <Callout type="partner" text="Bij een strategische overname is de earn-out het primaire retentie-instrument — niet sweet equity of SARs. De CEO krijgt €25 mln extra als hij de groei waarmaakt. Dat is een sterkere incentive dan een SAR, want het bedrag is groter en direct gekoppeld aan de resultaten die WK wil zien." />
+    <Callout type="info" text="WK kan daarnaast RSUs (Restricted Stock Units) in WK-aandelen toekennen aan key engineers. Die zijn liquide (WK is beursgenoteerd), vesten over 3-4 jaar, en binden het talent aan de WK-groep. Geen lucratief belang, geen houdster nodig — gewoon regulier aandelenplan." />
+  </div>
+);
+
+const PhaseRegulatory = () => (
+  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <div style={{ display: "flex", gap: "10px" }}>
+      <EntityBox label="Wet Vifo" sublabel="AI als sensitieve technologie?" type="regulatory" width="50%" highlight>
+        <div style={{ fontSize: "10px", color: "#fca5a5", fontFamily: "'JetBrains Mono', monospace", marginTop: "8px", lineHeight: 1.7 }}>
+          AI kan bij AMvB als sensitieve technologie worden aangewezen. NLP-modellen voor juridische analyse → mogelijk dual-use. Meldingsplicht bij BTI als NovaMind kwalificeert. Standstill tot clearance.
+        </div>
+      </EntityBox>
+      <EntityBox label="Mededinging" sublabel="ACM / Europese Commissie" type="regulatory" width="50%" highlight>
+        <div style={{ fontSize: "10px", color: "#fca5a5", fontFamily: "'JetBrains Mono', monospace", marginTop: "8px", lineHeight: 1.7 }}>
+          WK heeft al groot marktaandeel in legal info. Overname van AI-concurrent kan concentratie versterken. Bij €100 mln → mogelijk EC-melding als omzetdrempels worden gehaald.
+        </div>
+      </EntityBox>
+    </div>
+
+    <EntityBox label="SER-Fusiegedragsregels + OR" type="neutral" width="100%">
+      <div style={{ fontSize: "10px", color: "#94a3b8", fontFamily: "'JetBrains Mono', monospace", marginTop: "8px", lineHeight: 1.7 }}>
+        NovaMind: 80 werknemers → boven de 50-grens → SFG 2015 van toepassing.<br/>
+        Meldingsplicht aan vakbonden (art. 4 SFG) + SER (art. 8 SFG) vóór overeenstemming.<br/>
+        OR van NovaMind heeft adviesrecht (art. 25 lid 1 sub a WOR).<br/>
+        Parallel: OR van WK-divisie mogelijk ook adviesrecht als overname WK-organisatie raakt.
+      </div>
+    </EntityBox>
+
+    <Callout type="partner" text="De partner bouwt alle regulatory tracks als conditions precedent in de SPA. Closing is pas als: (1) ACM/EC-clearance, (2) Wet Vifo-clearance indien nodig, (3) OR-advies is verkregen. Het risico dat een CP niet wordt vervuld is voor koper — daarom wil de partner een long stop date en een break fee." />
+    <Callout type="warn" text="Wet Vifo: de meldingsplicht geldt ongeacht of WK een Nederlandse of buitenlandse koper is. Ook een EU-koper moet melden als de target sensitieve technologie heeft. De substantieve toets kan anders uitvallen, maar de formele verplichting is identiek." />
+  </div>
+);
+
+const PhaseContrast = () => (
+  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <div style={{ display: "flex", gap: "10px" }}>
+      <div style={{ flex: 1, background: "#0c1929", border: "1px solid #1d4ed844", borderRadius: "8px", padding: "14px" }}>
+        <div style={{ fontSize: "12px", fontWeight: 700, color: "#60a5fa", fontFamily: "'Space Mono', monospace", marginBottom: "10px" }}>Strategische overname (WK)</div>
+        <div style={{ fontSize: "11px", color: "#93c5fd", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.8 }}>
+          Doel: technologie + talent integreren<br/>
+          Financiering: cash/kredietfaciliteit<br/>
+          Structuur: directe aankoop, geen SPV<br/>
+          Aandelen: WK wordt 100% aandeelhouder<br/>
+          Cum-prefs: niet nodig (geen hefboom)<br/>
+          Management: earn-out + retentiebonus + RSUs<br/>
+          Lucratief belang: speelt niet<br/>
+          Exit-horizon: onbepaald (integratie)<br/>
+          Koopprijsmechanisme: locked box + earn-out<br/>
+          Governance: NovaMind wordt divisie van WK
+        </div>
+      </div>
+      <div style={{ flex: 1, background: "#1a0f2e", border: "1px solid #7c3aed44", borderRadius: "8px", padding: "14px" }}>
+        <div style={{ fontSize: "12px", fontWeight: 700, color: "#a78bfa", fontFamily: "'Space Mono', monospace", marginBottom: "10px" }}>PE/LBO</div>
+        <div style={{ fontSize: "11px", color: "#c4b5fd", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.8 }}>
+          Doel: rendement bij exit (3-7 jaar)<br/>
+          Financiering: acquisitielening + EV<br/>
+          Structuur: koopholding (SPV)<br/>
+          Aandelen: PE + management in koopholding<br/>
+          Cum-prefs: essentieel (downside protection)<br/>
+          Management: sweet equity + SARs + leaver<br/>
+          Lucratief belang: centraal structureringspunt<br/>
+          Exit-horizon: 3-7 jaar (trade sale/SBO/IPO)<br/>
+          Koopprijsmechanisme: locked box (PE-voorkeur)<br/>
+          Governance: SHA + board seats + reserved matters
+        </div>
+      </div>
+    </div>
+
+    <Callout type="contrast" text="De hele kapitaalstructuur met cum-prefs, sweet equity, lucratief belang en de houdsterroute is een PE-fenomeen. Bij een strategische overname door een corporate buyer als WK speelt dit niet. Geen hefboom → geen achterstelling → geen lucratief belang → geen box 2-route nodig." />
+    <Callout type="partner" text="Als stagiair moet je dit onderscheid herkennen. Vraag bij elke deal: wie is de koper? Een PE-fonds → denk in koopholdingen, cum-prefs, management participatie. Een corporate/strategische koper → denk in integratie, earn-out, retentie, regulatory. De juridische toolkit is fundamenteel anders." />
+    <Callout type="key" text="De partner kiest instrumenten op basis van wat de deal vereist, niet op basis van wat hij eerder heeft gedaan. Dat is patroonherkenning: hij ziet de deal, herkent het type, en weet welke structuur past. Dát is wat je wilt ontwikkelen." />
+  </div>
+);
+
+export default function StrategicAcquisitionViz() {
+  const [activePhase, setActivePhase] = useState(0);
+
+  const renderPhase = () => {
+    switch (phases[activePhase].id) {
+      case "overview": return <PhaseOverview />;
+      case "process": return <PhaseProcess />;
+      case "structure": return <PhaseStructure />;
+      case "spa": return <PhaseSPA />;
+      case "management": return <PhaseManagement />;
+      case "regulatory": return <PhaseRegulatory />;
+      case "contrast": return <PhaseContrast />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div style={{ background: "#030712", minHeight: "100vh", color: "#f1f5f9", fontFamily: "'Inter', system-ui, sans-serif", padding: "24px" }}>
+      <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+      <div style={{ maxWidth: "660px", margin: "0 auto" }}>
+        <div style={{ marginBottom: "20px" }}>
+          <div style={{ fontSize: "10px", color: "#64748b", fontFamily: "'JetBrains Mono', monospace", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "6px" }}>M&A Stage Prep — Strategische Overname</div>
+          <h1 style={{ fontSize: "20px", fontWeight: 700, color: "#f8fafc", fontFamily: "'Space Mono', monospace", margin: 0, lineHeight: 1.3 }}>Corporate Acquisition: WK × AI Target</h1>
+          <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "'JetBrains Mono', monospace", marginTop: "4px" }}>Geen PE, geen cum-prefs — hoe werkt een gewone overname?</div>
+        </div>
+
+        <div style={{ display: "flex", gap: "3px", marginBottom: "16px", overflowX: "auto", paddingBottom: "4px" }}>
+          {phases.map((phase, i) => (
+            <button key={phase.id} onClick={() => setActivePhase(i)} style={{
+              background: i === activePhase ? "#1e293b" : "transparent",
+              border: `1px solid ${i === activePhase ? "#475569" : "#1e293b"}`,
+              borderRadius: "6px", padding: "6px 10px", cursor: "pointer", whiteSpace: "nowrap",
+              display: "flex", alignItems: "center", gap: "5px",
+            }}>
+              <span style={{ fontSize: "10px", fontFamily: "'JetBrains Mono', monospace", color: i === activePhase ? "#60a5fa" : "#475569", fontWeight: 700 }}>{i + 1}</span>
+              <span style={{ fontSize: "10px", fontFamily: "'Space Mono', monospace", color: i === activePhase ? "#e2e8f0" : "#64748b", fontWeight: i === activePhase ? 700 : 400 }}>{phase.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div style={{ marginBottom: "12px" }}>
+          <h2 style={{ fontSize: "16px", fontWeight: 700, color: "#f8fafc", fontFamily: "'Space Mono', monospace", margin: "0 0 3px 0" }}>{phases[activePhase].title}</h2>
+          <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "'JetBrains Mono', monospace" }}>{phases[activePhase].subtitle}</div>
+        </div>
+
+        <div style={{ background: "#0a0f1a", borderRadius: "12px", padding: "18px", border: "1px solid #1e293b" }}>
+          {renderPhase()}
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "14px" }}>
+          <button onClick={() => setActivePhase(Math.max(0, activePhase - 1))} disabled={activePhase === 0} style={{ background: "transparent", border: "1px solid #1e293b", borderRadius: "6px", padding: "8px 16px", cursor: activePhase === 0 ? "default" : "pointer", opacity: activePhase === 0 ? 0.3 : 1, color: "#94a3b8", fontSize: "12px", fontFamily: "'Space Mono', monospace" }}>← Vorige</button>
+          <button onClick={() => setActivePhase(Math.min(phases.length - 1, activePhase + 1))} disabled={activePhase === phases.length - 1} style={{ background: activePhase === phases.length - 1 ? "transparent" : "#1e293b", border: `1px solid ${activePhase === phases.length - 1 ? "#1e293b" : "#475569"}`, borderRadius: "6px", padding: "8px 16px", cursor: activePhase === phases.length - 1 ? "default" : "pointer", opacity: activePhase === phases.length - 1 ? 0.3 : 1, color: "#e2e8f0", fontSize: "12px", fontFamily: "'Space Mono', monospace" }}>Volgende →</button>
+        </div>
+      </div>
+    </div>
+  );
+}
